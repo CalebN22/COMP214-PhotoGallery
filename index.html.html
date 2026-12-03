@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Photo Gallery</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f2f5f8;
+      color: #243247;
+    }
+
+    header {
+      background: #17324d;
+      color: white;
+      text-align: center;
+      padding: 28px 16px;
+    }
+
+    header h1 { margin: 0 0 8px; }
+    header p { margin: 0; color: #d7e5f2; }
+
+    main {
+      width: min(1000px, 92%);
+      margin: 28px auto;
+      background: white;
+      padding: 22px;
+      border-radius: 14px;
+      box-shadow: 0 5px 20px rgba(0,0,0,.08);
+    }
+
+    #mainImage {
+      display: block;
+      width: 100%;
+      max-height: 520px;
+      min-height: 260px;
+      object-fit: contain;
+      background: #e8edf2;
+      border-radius: 10px;
+    }
+
+    #caption {
+      margin: 12px 0 18px;
+      color: #526477;
+      text-align: center;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 7px;
+      padding: 11px 20px;
+      background: #176b87;
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button:hover, button:focus {
+      background: #104c63;
+      outline: 3px solid #a9d7e5;
+    }
+
+    .thumbnails {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+
+    .thumb {
+      width: 100%;
+      height: 105px;
+      object-fit: cover;
+      border: 3px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .thumb:hover, .thumb:focus, .thumb.selected {
+      border-color: #176b87;
+      outline: none;
+    }
+
+    .note {
+      margin-top: 20px;
+      font-size: 13px;
+      color: #65778a;
+      text-align: center;
+    }
+
+    @media (max-width: 650px) {
+      main { padding: 14px; }
+      .thumbnails { grid-template-columns: repeat(3, 1fr); }
+      .thumb { height: 85px; }
+      .controls button { padding: 10px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>My Photo Gallery</h1>
+    <p>Select a thumbnail to view the photograph in a larger size.</p>
+  </header>
+
+  <main>
+    <section aria-label="Selected photograph">
+      <img id="mainImage" src="" alt="Selected photograph">
+      <p id="caption">Loading photographs...</p>
+
+      <div class="controls">
+        <button id="previousButton" type="button">Previous</button>
+        <button id="nextButton" type="button">Next</button>
+      </div>
+    </section>
+
+    <section class="thumbnails" id="thumbnailList" aria-label="Choose a photograph">
+    </section>
+
+    <p class="note">COMP 214 image display project — My Photo Gallery</p>
+  </main>
+
+  <script>
+    // The nine photographs are expected to be in the same folder as this HTML file.
+    // Windows may hide the file extensions, so the code checks common JPEG extensions.
+    const photos = Array.from({ length: 9 }, (_, index) => ({
+      baseName: `Photo${index + 1}`,
+      description: `My photograph ${index + 1}`
+    }));
+
+    const mainImage = document.getElementById("mainImage");
+    const caption = document.getElementById("caption");
+    const thumbnailList = document.getElementById("thumbnailList");
+    const previousButton = document.getElementById("previousButton");
+    const nextButton = document.getElementById("nextButton");
+
+    let currentPhoto = 0;
+
+    function setImageSource(imageElement, baseName, altText) {
+      const extensions = [".jpg", ".jpeg", ".JPG", ".JPEG"];
+      let attempt = 0;
+
+      imageElement.alt = altText;
+
+      function tryNextExtension() {
+        if (attempt >= extensions.length) {
+          imageElement.removeAttribute("src");
+          imageElement.alt = `${altText} — image file not found`;
+          console.error(`Could not find ${baseName} as a JPG or JPEG file.`);
+          return;
+        }
+
+        imageElement.src = baseName + extensions[attempt];
+        attempt += 1;
+      }
+
+      imageElement.onerror = tryNextExtension;
+      tryNextExtension();
+    }
+
+    // Build a thumbnail for each photograph.
+    photos.forEach((photo, index) => {
+      const thumbnail = document.createElement("img");
+      thumbnail.className = "thumb";
+      thumbnail.alt = photo.description;
+      thumbnail.tabIndex = 0;
+      thumbnail.setAttribute("role", "button");
+      thumbnail.setAttribute("aria-label", `Show ${photo.description}`);
+
+      setImageSource(thumbnail, photo.baseName, photo.description);
+
+      thumbnail.addEventListener("click", () => showPhoto(index));
+
+      // Enter and Space also select a thumbnail for keyboard users.
+      thumbnail.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          showPhoto(index);
+        }
+      });
+
+      thumbnailList.appendChild(thumbnail);
+    });
+
+    function showPhoto(index) {
+      currentPhoto = index;
+      const photo = photos[currentPhoto];
+
+      setImageSource(mainImage, photo.baseName, photo.description);
+      caption.textContent =
+        `Photograph ${currentPhoto + 1} of ${photos.length} — ${photo.description}`;
+
+      document.querySelectorAll(".thumb").forEach((thumbnail, thumbnailIndex) => {
+        thumbnail.classList.toggle("selected", thumbnailIndex === currentPhoto);
+        thumbnail.setAttribute(
+          "aria-pressed",
+          thumbnailIndex === currentPhoto ? "true" : "false"
+        );
+      });
+    }
+
+    previousButton.addEventListener("click", () => {
+      const previousIndex = (currentPhoto - 1 + photos.length) % photos.length;
+      showPhoto(previousIndex);
+    });
+
+    nextButton.addEventListener("click", () => {
+      const nextIndex = (currentPhoto + 1) % photos.length;
+      showPhoto(nextIndex);
+    });
+
+    // Display the first photograph when the webpage opens.
+    showPhoto(0);
+  </script>
+</body>
+</html>
